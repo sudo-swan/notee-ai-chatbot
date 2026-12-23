@@ -6,7 +6,7 @@ const app = express();
 app.use(express.json());
 
 // RAG 서버 URL
-const RAG_SERVER_URL = process.env.RAG_SERVER_URL || 'https://8f11-112-214-38-159.ngrok-free.app';
+const RAG_SERVER_URL = process.env.RAG_SERVER_URL || 'http://localhost:8000';
 
 // 기본 라우트
 app.get('/', (req, res) => {
@@ -23,11 +23,35 @@ app.post('/webhook', async (req, res) => {
     try {
         const userMessage = req.body.userRequest?.utterance;
         const userId = req.body.userRequest?.user?.id;
+        const callbackUrl = req.body.userRequest?.callbackUrl; // 콜백 URL 받기
         
         console.log('=== 새 메시지 ===');
         console.log('사용자 ID:', userId);
         console.log('사용자 메시지:', userMessage);
-        console.log('전체 요청:', JSON.stringify(req.body, null, 2));
+        console.log('콜백 URL:', callbackUrl);
+        
+        // 콜백 방식 처리 (AI 챗봇 승인 후)
+        if (callbackUrl) {
+            console.log('콜백 방식으로 처리');
+            
+            // 즉시 "처리 중" 응답
+            const response = {
+                version: "2.0",
+                useCallback: true,
+                data: {
+                    text: "학사정보를 검색하고 있습니다 😊\n잠시만 기다려주세요!"
+                }
+            };
+            
+            res.json(response);
+            
+            // 백그라운드에서 RAG 처리
+            processRAGWithCallback(userMessage, callbackUrl);
+            return;
+        }
+        
+        // 기존 방식 (콜백 미지원 시)
+        console.log('기존 방식으로 처리');
         
         let responseText = '';
         
@@ -39,8 +63,9 @@ app.post('/webhook', async (req, res) => {
                 // RAG 서버에 질문 보내기
                 console.log('RAG 서버에 요청 중...');
                 const ragResponse = await axios.post(`${RAG_SERVER_URL}/webhook`, {
-                    question: userMessage,
-                    user_id: userId
+                    question: userMessage
+                }, {
+                    timeout: 4000 // 4초 타임아웃
                 });
                 
                 responseText = ragResponse.data.answer || '답변을 생성하지 못했습니다.';
@@ -90,9 +115,59 @@ app.post('/webhook', async (req, res) => {
     }
 });
 
+// 콜백 처리 함수
+async function processRAGWithCallback(userMessage, callbackUrl) {
+    try {
+        console.log('백그라운드 RAG 처리 시작:', userMessage);
+        
+        // 빈 메시지 처리
+        if (!userMessage || userMessage.trim() === '') {
+            await sendCallbackResponse(callbackUrl, '무엇을 도와드릴까요?\n\n💡 이런 것들을 물어보세요:\n• 장학금 정보\n• 학사일정\n• 수강신청\n• 공지사항 검색');
+            return;
+        }
+        
+        // RAG 서버에 요청 (타임아웃 없음)
+        const ragResponse = await axios.post(`${RAG_SERVER_URL}/webhook`, {
+            question: userMessage
+        });
+        
+        const responseText = ragResponse.data.answer || '답변을 생성하지 못했습니다.';
+        console.log('RAG 서버 응답:', responseText);
+        
+        // 콜백으로 실제 답변 전송
+        await sendCallbackResponse(callbackUrl, responseText);
+        console.log('콜백 전송 완료');
+        
+    } catch (error) {
+        console.error('RAG 처리 실패:', error.message);
+        
+        // 에러 시 기본 응답
+        const errorMessage = getBasicResponse(userMessage);
+        await sendCallbackResponse(callbackUrl, errorMessage);
+    }
+}
+
+// 콜백 응답 전송 함수
+async function sendCallbackResponse(callbackUrl, message) {
+    try {
+        await axios.post(callbackUrl, {
+            version: "2.0",
+            template: {
+                outputs: [{
+                    simpleText: {
+                        text: message
+                    }
+                }]
+            }
+        });
+    } catch (error) {
+        console.error('콜백 전송 실패:', error.message);
+    }
+}
+
 function getBasicResponse(userMessage) {
     const message = userMessage.toLowerCase();
-    
+
 }
 
 // 에러 핸들링 미들웨어
