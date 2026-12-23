@@ -75,7 +75,7 @@ app.post('/webhook', async (req, res) => {
                 console.log('RAG 서버 연결 실패:', ragError.message);
                 
                 // RAG 서버 실패 시 기본 응답 로직
-                responseText = getBasicResponse(userMessage);
+                responseText = getBasicResponse();
             }
         }
         
@@ -142,7 +142,7 @@ async function processRAGWithCallback(userMessage, callbackUrl) {
         console.error('RAG 처리 실패:', error.message);
         
         // 에러 시 기본 응답
-        const errorMessage = getBasicResponse(userMessage);
+        const errorMessage = getBasicResponse();
         await sendCallbackResponse(callbackUrl, errorMessage);
     }
 }
@@ -165,9 +165,9 @@ async function sendCallbackResponse(callbackUrl, message) {
     }
 }
 
-function getBasicResponse(userMessage) {
-    const message = userMessage.toLowerCase();
-
+// RAG 서버가 응답하지 않을 때 보낼 안내 문구
+function getBasicResponse() {
+    return '지금은 답변을 가져올 수 없어요.\n잠시 후 다시 질문해주세요.';
 }
 
 // 에러 핸들링 미들웨어
