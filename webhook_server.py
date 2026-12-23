@@ -70,7 +70,7 @@ async def lifespan(app: FastAPI):
 # FastAPI 앱 생성
 app = FastAPI(
     title="yANUs 카카오톡 챗봇 웹훅 서버",
-    description="경국대학교 공지사항 AI 챗봇 웹훅 API",
+    description="대학교 공지사항 AI 챗봇 웹훅 API",
     version="1.0.0",
     lifespan=lifespan
 )

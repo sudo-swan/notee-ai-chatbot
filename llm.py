@@ -97,7 +97,7 @@ class RAGPipeline:
         Returns:
             PromptTemplate: 설정된 프롬프트 템플릿
         """
-        template = """당신은 경국대학교의 AI 공지사항 도우미입니다.
+        template = """당신은 대학교의 AI 공지사항 도우미입니다.
 학생들의 질문에 대해 정확하고 친절하게 답변해주세요.
 
 다음 정보를 바탕으로 질문에 답변하세요:
